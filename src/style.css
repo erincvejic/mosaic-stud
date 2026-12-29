@@ -131,6 +131,9 @@ input:disabled + span { opacity: 0.45; }
   border-radius: 4px;
   cursor: pointer;
 }
+a.button { color: inherit; text-decoration: none; }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#file-name { overflow-wrap: anywhere; }
 .drop strong { color: var(--accent); }
 .dragging .drop { border: 2px solid var(--accent); background: #e4eefb; }
 progress { width: 100%; height: 12px; accent-color: var(--accent); }

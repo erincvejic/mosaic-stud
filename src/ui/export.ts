@@ -4,17 +4,9 @@ import { makePlan, partsCsv, pieceName, SPARE_CHOICES, spares } from '../core/pl
 import type { Paper } from '../export/pdf';
 import { state } from '../state';
 import { swatch } from './colours';
+import { deliver } from './deliver';
 import { byId } from './dom';
 import { renderMosaic } from './draw';
-
-export function download(blob: Blob, name: string) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  // Phones may still be reading the file for a while after the click.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
 
 function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
@@ -79,7 +71,8 @@ export function setUpExport(settled: () => Promise<Mosaic | null>) {
       await make(mosaic, `mosaic-${mosaic.width}x${mosaic.height}`);
     } catch (error) {
       console.error(error);
-      say('That file could not be made. Please try again.', true);
+      const reason = error instanceof Error ? error.message : String(error);
+      say(`That file could not be made. Please try again. (${reason})`, true);
     } finally {
       busy = false;
       refresh();
@@ -100,21 +93,19 @@ export function setUpExport(settled: () => Promise<Mosaic | null>) {
         say(`Making the building plan, page ${page} of ${total}…`);
         await new Promise((next) => setTimeout(next));
       });
-      download(pdf, `${name}-plan.pdf`);
-      say('Building plan ready. Check your downloads.');
+      say(deliver(pdf, `${name}-plan.pdf`));
     }),
   );
   byId('export-csv').addEventListener('click', () =>
     run('Making the parts list…', async (mosaic, name) => {
       const csv = partsCsv(makePlan(mosaic), palette, sparePercent(), state.pieces.round);
-      download(new Blob([csv], { type: 'text/csv' }), `${name}-parts.csv`);
-      say('Parts list ready. Check your downloads.');
+      say(deliver(new Blob([csv], { type: 'text/csv' }), `${name}-parts.csv`));
     }),
   );
   byId('export-png').addEventListener('click', () =>
     run('Making the picture…', async (mosaic, name) => {
-      download(await toBlob(renderMosaic(mosaic, state.pieces, 20)), `${name}-preview.png`);
-      say('Picture ready. Check your downloads.');
+      const picture = await toBlob(renderMosaic(mosaic, state.pieces, 20));
+      say(deliver(picture, `${name}-preview.png`));
     }),
   );
   for (const input of document.querySelectorAll('input[name="spares"]'))

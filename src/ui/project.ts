@@ -1,7 +1,7 @@
 import { ProjectError, readProject, writeProject } from '../project';
 import { state, type State } from '../state';
+import { deliver } from './deliver';
 import { byId } from './dom';
-import { download } from './export';
 
 export function setUpProject(mayDiscard: () => Promise<boolean>, onOpen: (opened: State) => void) {
   const save = byId<HTMLButtonElement>('project-save');
@@ -20,8 +20,7 @@ export function setUpProject(mayDiscard: () => Promise<boolean>, onOpen: (opened
     try {
       const { width, height } = state.studs;
       const file = new Blob([await writeProject(state)], { type: 'application/json' });
-      download(file, `mosaic-${width}x${height}-project.json`);
-      say(saveStatus, 'Project saved. Check your downloads.');
+      say(saveStatus, deliver(file, `mosaic-${width}x${height}-project.json`));
     } catch (error) {
       console.error(error);
       say(saveStatus, 'The project could not be saved. Please try again.', true);
