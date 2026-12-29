@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Brick Mosaic Planner</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230055bf'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%233b82db'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main class="app">
+      <h1>Brick Mosaic Planner</h1>
+
+      <section class="stage" aria-label="Preview">
+        <div id="preview" class="viewport" role="group" tabindex="0"
+          aria-label="Preview. Arrow keys move, plus and minus zoom, 0 fits. Enter chooses a cell to change, Escape leaves it.">
+          <canvas id="preview-canvas" role="img" aria-label="No photo yet"></canvas>
+          <p id="preview-empty" class="empty">Your mosaic will appear here.</p>
+        </div>
+        <div id="cell-bar" class="cell-bar" role="group" aria-label="Change a cell" hidden>
+          <div class="cell-head">
+            <strong id="cell-name" aria-live="polite"></strong>
+            <button type="button" id="cell-undo">Undo</button>
+            <button type="button" id="cell-close">Done</button>
+          </div>
+          <div id="cell-colours" class="cell-colours"></div>
+          <p id="cell-note" class="note" role="status"></p>
+        </div>
+        <div class="toolbar">
+          <fieldset class="segmented">
+            <legend class="sr-only">Show</legend>
+            <label><input type="radio" name="mode" value="original" /><span>Original</span></label>
+            <label><input type="radio" name="mode" value="mosaic" checked /><span>Mosaic</span></label>
+          </fieldset>
+          <div class="zoom">
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="zoom-fit">Fit</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+          <button type="button" id="distance" aria-pressed="false" aria-label="View from a distance"><span class="wide">View from a distance</span><span class="narrow">Distance</span></button>
+        </div>
+      </section>
+
+      <div class="controls">
+        <section aria-labelledby="photo-title">
+          <h2 id="photo-title">Photo</h2>
+          <label class="drop" id="drop">
+            <input type="file" id="file" class="sr-only"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" />
+            <strong id="photo-label">Choose or take a photo</strong>
+            <span>or drop one anywhere on this page</span>
+          </label>
+          <label class="button">Open a saved project
+            <input type="file" id="project-file" class="sr-only" accept=".json,application/json" /></label>
+          <p id="photo-status" class="status" role="status"></p>
+          <p class="note">Your photo stays on this device.</p>
+        </section>
+
+        <section aria-labelledby="background-title">
+          <h2 id="background-title">Background</h2>
+          <p id="background-empty" class="note">Choose a photo first.</p>
+          <div id="background-tools" class="stack" hidden>
+            <button type="button" id="remove">Remove background</button>
+            <progress id="remove-progress" max="1" aria-label="Background removal progress" hidden></progress>
+            <p id="remove-status" class="status" role="status"></p>
+            <div class="tools" role="group" aria-label="Brushes">
+              <button type="button" id="brush-erase" aria-pressed="false">Erase</button>
+              <button type="button" id="brush-restore" aria-pressed="false">Restore</button>
+              <button type="button" id="brush-undo">Undo</button>
+            </div>
+            <p class="note">Choose a brush, then paint on the photo. Press the brush again to put it away.</p>
+            <div id="brush-area" class="brush-area" role="group" tabindex="0"
+              aria-label="Brush area. With a brush chosen, arrow keys move it, space paints, plus and minus change its size.">
+              <canvas id="brush-canvas" role="img" aria-label="Your photo, with removed areas chequered"></canvas>
+              <div id="brush-cursor"></div>
+            </div>
+            <label class="slider"><span class="slider-label">Brush size <output id="brush-size-value"></output></span>
+              <input type="range" id="brush-size" min="1" max="30" step="1" value="6" /></label>
+            <div id="background-options" class="stack" hidden>
+              <label class="field">Removed area <select id="fill"></select></label>
+              <label class="check"><input type="checkbox" id="show-original" /> Show the original background</label>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="size-title">
+          <h2 id="size-title">Size</h2>
+          <fieldset class="presets" id="presets">
+            <legend>Canvas size in studs</legend>
+          </fieldset>
+          <div class="custom">
+            <label>Width <input type="number" id="width" inputmode="numeric" min="8" max="128" step="1" aria-describedby="size-error" /></label>
+            <label>Height <input type="number" id="height" inputmode="numeric" min="8" max="128" step="1" aria-describedby="size-error" /></label>
+          </div>
+          <p id="size-error" class="error" role="alert"></p>
+          <p id="size-summary" class="summary" aria-live="polite"></p>
+
+          <div id="cropper" hidden>
+            <h3>Crop</h3>
+            <div class="crop-photo">
+              <canvas id="crop-canvas" role="img" aria-label="Your photo"></canvas>
+              <div id="crop-box" role="group" tabindex="0"
+                aria-label="Crop box. Arrow keys move it, plus and minus zoom."></div>
+            </div>
+            <label class="slider">Crop zoom <input type="range" id="crop-zoom" min="0" max="100" step="1" value="0" /></label>
+            <p id="crop-note" class="note" role="status"></p>
+            <div id="crop-locked" class="stack" hidden>
+              <p class="note">The crop is locked because you have changed cells by hand.</p>
+              <button type="button" id="crop-unlock">Discard cell changes and unlock</button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="colours-title">
+          <h2 id="colours-title">Colours</h2>
+          <label class="field">Colour set <select id="set"></select></label>
+          <button type="button" id="set-delete" hidden>Delete this set</button>
+          <p id="colour-count" class="note"></p>
+          <ul id="colours" class="colours"></ul>
+          <form id="set-form" class="save">
+            <label class="field">Save these colours as
+              <input type="text" id="set-name" maxlength="40" autocomplete="off" placeholder="Set name" /></label>
+            <button type="submit">Save</button>
+          </form>
+          <p id="set-status" class="status" role="status"></p>
+        </section>
+
+        <section aria-labelledby="pieces-title">
+          <h2 id="pieces-title">Pieces</h2>
+          <fieldset class="segmented">
+            <legend class="sr-only">Piece shape</legend>
+            <label><input type="radio" name="shape" value="square" checked /><span>Square</span></label>
+            <label><input type="radio" name="shape" value="round" /><span>Round</span></label>
+          </fieldset>
+          <fieldset id="baseplates" class="baseplates" hidden>
+            <legend>Baseplate colour</legend>
+          </fieldset>
+          <p class="note">This changes how the mosaic looks here, not which colours are picked.</p>
+        </section>
+
+        <section aria-labelledby="detail-title">
+          <h2 id="detail-title">Detail</h2>
+          <label class="slider"><span class="slider-label">Detail <output id="detail-value"></output></span>
+            <input type="range" id="detail" min="0" max="100" step="1" value="70" /></label>
+          <p class="note">Lower values smooth texture and remove small specks. 100 keeps everything.</p>
+          <label class="slider"><span class="slider-label">Maximum colours <output id="max-colours-value"></output></span>
+            <input type="range" id="max-colours" min="2" max="11" step="1" value="11" /></label>
+          <label class="check"><input type="checkbox" id="dither" aria-describedby="dither-note" /> Dithering</label>
+          <p id="dither-note" class="note">Mixes nearby colours for smoother shading, but is fiddlier to build. Small specks are not removed while this is on.</p>
+          <h3>Adjust photo</h3>
+          <label class="slider"><span class="slider-label">Brightness <output id="brightness-value"></output></span>
+            <input type="range" id="brightness" min="-100" max="100" step="1" value="0" /></label>
+          <label class="slider"><span class="slider-label">Contrast <output id="contrast-value"></output></span>
+            <input type="range" id="contrast" min="-100" max="100" step="1" value="0" /></label>
+          <label class="slider"><span class="slider-label">Saturation <output id="saturation-value"></output></span>
+            <input type="range" id="saturation" min="-100" max="100" step="1" value="0" /></label>
+          <button type="button" id="adjust-reset">Reset brightness, contrast and saturation</button>
+        </section>
+
+        <section aria-labelledby="export-title">
+          <h2 id="export-title">Export</h2>
+          <p id="export-empty" class="note">Choose a photo first.</p>
+          <fieldset class="segmented">
+            <legend>Spare pieces</legend>
+            <label><input type="radio" name="spares" value="0" /><span>None</span></label>
+            <label><input type="radio" name="spares" value="5" checked /><span>5%</span></label>
+            <label><input type="radio" name="spares" value="10" /><span>10%</span></label>
+          </fieldset>
+          <div id="export-parts" hidden>
+            <table class="parts">
+              <caption>Parts list</caption>
+              <thead><tr><th scope="col">No.</th><th scope="col">Colour</th><th scope="col">Quantity</th><th scope="col">Spare</th></tr></thead>
+              <tbody id="parts-body"></tbody>
+            </table>
+            <p id="parts-total" class="summary"></p>
+          </div>
+          <fieldset class="segmented">
+            <legend>Paper size</legend>
+            <label><input type="radio" name="paper" value="a4" checked /><span>A4</span></label>
+            <label><input type="radio" name="paper" value="letter" /><span>US Letter</span></label>
+          </fieldset>
+          <button type="button" id="export-pdf" class="primary">Download building plan (PDF)</button>
+          <button type="button" id="export-csv">Download parts list (CSV)</button>
+          <button type="button" id="export-png">Download picture (PNG)</button>
+          <p id="export-status" class="status" role="status"></p>
+          <h3>Project</h3>
+          <button type="button" id="project-save" disabled>Save project</button>
+          <p class="note">Saves the photo and all your settings in one file, to carry on later or on another device. Anyone you give it to can see the photo.</p>
+          <p id="project-save-status" class="status" role="status"></p>
+        </section>
+      </div>
+    </main>
+
+    <dialog id="discard" aria-labelledby="discard-title">
+      <form method="dialog">
+        <h2 id="discard-title">Discard your cell changes?</h2>
+        <p id="discard-text"></p>
+        <div class="dialog-buttons">
+          <button value="keep" autofocus>Keep my changes</button>
+          <button value="discard" class="primary">Discard and continue</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
